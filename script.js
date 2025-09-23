@@ -1,66 +1,81 @@
-const gameboard = {
+// game control code
+const gameboard = (() => {
 
-    grid: [null, null, null, null, null, null, null, null, null],
-};
+    const grid = ['', '', '', '', '', '', '', '', ''];
 
-function createPlayer(playerName, symbol){
+    const updateGame = (playerSelection, symbol) => {
 
-    return {
-        
-        name: playerName,
-        symbol: symbol,
-        score: 0,
-    };
-}; 
-
-(function gameFlow() {
-
-    let rounWon = false;
-    let winner = null;
-    let playerSelection = null;
-
-    //create players
-    let playerOne = createPlayer('Dan', 'X');
-    let playerTwo = createPlayer('Nad', 'O');
-
-    let currentPlayer = playerOne;
-
-    function getPlayerSelection() {
-
-        playerSelection = prompt(`${currentPlayer.name} its your turn.`)
-
-        if (playerSelection < 1 || playerSelection > 9) {
-
-            alert('ERROR, invalid selection.')
-            getPlayerSelection();
-        };
-
-        if (isNaN(playerSelection)) {
-            
-            alert('ERROR, please enter a number.')
-            getPlayerSelection();
-        };
-
-        //account for array indexing
-        playerSelection = playerSelection - 1;
-
-        //check if grid position is taken
-        if (gameboard.grid[playerSelection] != null) {
-
-            alert('ERROR, that position has already been taken')
-            getPlayerSelection();
-        };
-
-        return playerSelection;
+        grid[playerSelection] = symbol;
     };
 
-    function checkWin() {
+    return {updateGame, grid};
+})();
 
-        const wincombos = [
+//player code
+const player = (() => {
+
+    const activePlayer = null;
+
+    function createPlayer(name, symbol) {
+
+        return {
+            name: name,
+            symbol: symbol
+        };
+    };
+
+    //player objects
+    const one = createPlayer('Dan', 'X');
+    const two = createPlayer('Nad', 'O');
+
+    //get players move
+    function selection(){
+
+        move = prompt('what is your move');
+        move = move - 1; //to account for array indexing
+
+        if (move < 0 || move > 8) {
+
+            alert('select a number between 1 and 9');
+            selection();
+        };
+
+        if (gameboard.grid[move] != '') {
+
+            alert('select a position that is not taken');
+            selection();
+        };
+
+        return move;
+    };
+    
+    return {one, two, selection, activePlayer};
+})();
+
+//game flow code
+const game = (() => {
+
+    let playerOne = player.one;
+    let playerTwo = player.two;
+    let activePlayer = playerOne;
+    
+    //player switching
+    function switchPlayer() {
+
+        activePlayer === playerOne ? activePlayer = playerTwo : activePlayer = playerOne;
+    };   
+
+    const checkWin = () => {
+
+        let roundEnd = false;
+        let draw = false;
+        let winner = null;
+
+        const winningCombos = [
             [0,1,2],
             [3,4,5],
             [6,7,8],
-
+            
             [0,3,6],
             [1,4,7],
             [3,4,5],
@@ -69,66 +84,81 @@ function createPlayer(playerName, symbol){
             [2,4,6],
         ];
 
-        //not my own code
-        //taken from google searches and modified to work here.
-        for (let i = 0; i < wincombos.length; i++) {
+        //code src, 'bro code' on youtube.
+        for (let i = 0; i < winningCombos.length; i++) {
 
-            const win = wincombos[i];
+            let a = gameboard.grid[winningCombos[i][0]];
+            let b = gameboard.grid[winningCombos[i][1]];
+            let c = gameboard.grid[winningCombos[i][2]];
 
-            //stores each position into a, b & c so they can be compared.
-            let a = gameboard.grid[win[0]];
-            let b = gameboard.grid[win[1]];
-            let c = gameboard.grid[win[2]];
-
-            if (a === null || b === null || c === null) {continue};
-
+            // **** SEE BELOW I dont know why this works but it does. with these if's my diaganol wins trigger ;/
+            if (a === '' || b === '' || c === '') {continue};
+            
             if (a === b && b === c) { rounWon = true;};
 
             //check who won
             if (a === playerOne.symbol && b === playerOne.symbol && c === playerOne.symbol) {
 
                 winner = playerOne.name;
-                playerOne.score ++
+                roundEnd = true;
 
                 //logs
-                console.log(`round won = ${rounWon}`);
-                console.log(`winning player = ${winner}`);      
-                console.log(`${playerOne.name} wins!!`)
+                console.log(`round won = ${roundEnd}`);
+                console.log(`winning player = ${winner}`);    
+
             } else if (a === playerTwo.symbol && b === playerTwo.symbol && c === playerTwo.symbol) {
 
-                console.log(`${playerTwo.name} wins!!`)
                 winner = playerTwo.name;
-                playerTwo.score ++
+                roundEnd = true;
 
+                //logs
+                console.log(`round won = ${roundEnd}`);
+                console.log(`winning player = ${winner}`);     
+
+            } else if (!gameboard.grid.includes('') && winner === null) {
+
+                draw = true;
+                break;
             };
+
+            // **** SEE ABOVE I dont know why this works but it does. with these if's my diaganol wins trigger ;/
+            if (a != '' || b != '' || c != '') {continue}; 
+
+            return {roundEnd, draw, winner};
         };
 
-        return rounWon, winner;
-
+        return {roundEnd, draw, winner};
     };
-
-    function switchPlayer() {
-
-        currentPlayer === playerOne ? currentPlayer = playerTwo : currentPlayer = playerOne;
-    };
-    
 
     //loop that runs the game
-    for (let i = 0; i < 9; i++) {
+    function playGame() {
 
-        getPlayerSelection();
+        for (let i = 0; i < gameboard.grid.length; i++) {
 
-        //update and con log array with player selection
-        gameboard.grid[playerSelection] = currentPlayer.symbol;
-        console.log(gameboard.grid);
+            if (checkWin().roundEnd === true) {
 
-        switchPlayer();
+                break;
+                
+            } else if (checkWin().roundEnd === false){
 
-        checkWin();
-        console.log(rounWon)
+                let playerSelection = player.selection();
+                
+                //update game grid
+                gameboard.updateGame(playerSelection, activePlayer.symbol);
 
-        if (rounWon === true) {break};
+                switchPlayer(activePlayer, playerOne, playerTwo);
+
+                console.log(gameboard.grid);
+
+                checkWin(); 
+
+                console.log(`draw state = ${checkWin().draw}`)
+            };
+        
+        }; 
     };
 
-    return currentPlayer;
+    //starts game
+    //playGame();
+
 })();
